@@ -9,7 +9,7 @@ import { resolveXaiAuth } from "../src/auth.ts"
 import { connectorCandidates, parsePluginConfig } from "../src/config.ts"
 import { generateWithConnector } from "../src/connectors.ts"
 import { runImageTool } from "../src/run.ts"
-import { parseImageOptions } from "../src/schema.ts"
+import { parseImageOptions, parseImageToolInput } from "../src/schema.ts"
 import { buildXaiRequest, parseXaiImageResponse, XAI_IMAGE_MODEL } from "../src/xai.ts"
 
 const originalFetch = globalThis.fetch
@@ -63,7 +63,9 @@ test("parses native xAI dimensions and rejects invalid or conflicting values", (
   const input = { prompt: "x", directory: ".", file_name: "x.png", aspect_ratio: "16:9", resolution: "2k" }
   expect(parseImageOptions(input, "generate")).toMatchObject({ aspectRatio: "16:9", resolution: "2k" })
   expect(() => parseImageOptions({ ...input, size: "1024x1024" }, "generate")).toThrow("cannot be combined")
-  expect(() => parseImageOptions({ ...input, resolution: "4k" }, "generate")).toThrow("resolution")
+  expect(() => parseImageOptions({ ...input, resolution: "8k" }, "generate")).toThrow("resolution")
+  expect(() => parseImageToolInput({ ...input, connector: "xai", resolution: "4k" }, "generate")).toThrow("xai supports resolutions")
+  expect(() => parseImageToolInput({ ...input, connector: "xai", aspect_ratio: "4:5" }, "generate")).toThrow("xai supports aspect ratios")
   expect(() => parseImageOptions({ ...input, aspect_ratio: "7:7" }, "generate")).toThrow("aspect_ratio")
 })
 

@@ -1,13 +1,14 @@
-# OpenCode ChatGPT & Grok Image Gen
+# OpenCode Image Gen
 
-[![CI](https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen/actions/workflows/ci.yml/badge.svg)](https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen/actions/workflows/ci.yml)
+[![CI](https://github.com/apoorvdarshan/opencode-image-gen/actions/workflows/ci.yml/badge.svg)](https://github.com/apoorvdarshan/opencode-image-gen/actions/workflows/ci.yml)
 
-Generate and edit images in OpenCode V2 with two connectors: **OpenAI** (GPT Image through an eligible **ChatGPT subscription**, no separate API key) and **xAI** (**Grok Imagine** through a **SuperGrok subscription** or an xAI API key). **GPT Image 2.6 Sunburst** is the OpenAI default, and you can select a different GPT Image model. Both reuse connections configured with `/connect`. This is an MIT-licensed derivative of [Marcio Costa Silva’s `opencode-image-gen`](https://github.com/mcostasilva/opencode-image-gen).
+Generate and edit images in OpenCode V2 with three connectors: **OpenAI** (GPT Image through an eligible **ChatGPT subscription**, no separate API key), **xAI** (**Grok Imagine** through a **SuperGrok subscription** or an xAI API key), and **Google** (**Gemini / Nano Banana** with a Gemini API key). **GPT Image 2.6 Sunburst** is the OpenAI default, and you can select a different GPT Image or Gemini model. Connectors reuse connections configured with `/connect`. The former [`opencode-gemini-imagegen-plugin`](https://github.com/apoorvdarshan/opencode-gemini-imagegen-plugin) is merged into the `google` connector. This is an MIT-licensed derivative of [Marcio Costa Silva’s `opencode-image-gen`](https://github.com/mcostasilva/opencode-image-gen).
 
 | Connector | Model | Authentication | Billing |
 | --- | --- | --- | --- |
 | `openai` | `gpt-image-2.6-sunburst` by default; configurable | ChatGPT/Codex OAuth | Connected ChatGPT subscription |
 | `xai` | `grok-imagine-image-2.0` | SuperGrok OAuth or xAI API key | Connected subscription or API credits, according to the credential type |
+| `google` | `gemini-3.1-flash-image` (Nano Banana 2) by default; configurable | Gemini API key (`/connect` Google, or `GEMINI_API_KEY`) | Gemini API usage |
 
 ## Requirements
 
@@ -15,6 +16,7 @@ Generate and edit images in OpenCode V2 with two connectors: **OpenAI** (GPT Ima
 - At least one supported connection:
   - **OpenAI:** ChatGPT (Plus / Pro / Business) OAuth with a plan that includes Codex image generation; platform API keys are not supported by this connector.
   - **xAI:** a SuperGrok OAuth connection with Imagine access, or an API key with access to Grok Imagine and available API credits.
+  - **Google:** a Gemini API key with image-model quota (from [Google AI Studio](https://aistudio.google.com/apikey)). Free-tier keys usually have no quota for image models.
 
 The plugin uses the OpenCode SDK only for development-time types. Its runtime
 entrypoint exports a plain plugin definition without importing SDK schemas or
@@ -30,7 +32,7 @@ Add the GitHub package to `plugins` in `~/.config/opencode/opencode.jsonc` or a 
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "github:apoorvdarshan/opencode-chatgpt-grok-image-gen",
+      "package": "github:apoorvdarshan/opencode-image-gen",
       "options": {
         "fallbackConnector": "openai",
       },
@@ -48,7 +50,7 @@ For local development, clone the repository and point OpenCode at its absolute d
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "/absolute/path/to/opencode-chatgpt-grok-image-gen",
+      "package": "/absolute/path/to/opencode-image-gen",
       "options": {
         "fallbackConnector": "openai",
       },
@@ -67,7 +69,7 @@ Choose OpenAI and sign in with ChatGPT.
 
 ## Connector selection
 
-The plugin first checks the provider used by the current OpenCode session. If that provider has an image connector, it is used. Supported provider IDs are `openai` and `xai`.
+The plugin first checks the provider used by the current OpenCode session. If that provider has an image connector, it is used. Supported provider IDs are `openai`, `xai`, and `google`.
 
 Set `fallbackConnector` to use another configured connector when the current provider cannot generate images:
 
@@ -75,7 +77,7 @@ Set `fallbackConnector` to use another configured connector when the current pro
 {
   "plugins": [
     {
-      "package": "github:apoorvdarshan/opencode-chatgpt-grok-image-gen",
+      "package": "github:apoorvdarshan/opencode-image-gen",
       "options": { "fallbackConnector": "openai" },
     },
   ],
@@ -98,7 +100,7 @@ Omit `openaiModel` to use the plugin default. To switch models for both `generat
 {
   "plugins": [
     {
-      "package": "github:apoorvdarshan/opencode-chatgpt-grok-image-gen",
+      "package": "github:apoorvdarshan/opencode-image-gen",
       "options": {
         "fallbackConnector": "openai",
         "openaiModel": "gpt-image-2.6-flare"
@@ -128,6 +130,23 @@ Codex image generation also depends on the plan. On plans without it, such as Ch
 
 This only selects the chat model that runs the tool. The image model is still `openaiModel`, and the plugin never switches image models on its own.
 
+### Using Gemini (Nano Banana)
+
+Add a Gemini API key with `/connect` → Google, or set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) in the environment of the OpenCode service. The OpenCode connection wins when both exist. Select a Google session model to use this connector, or make it the fallback:
+
+```jsonc
+"options": { "fallbackConnector": "google", "googleModel": "gemini-3-pro-image" }
+```
+
+`googleModel` is optional. Without it the plugin uses `gemini-3.1-flash-image` (Nano Banana 2), and if Google reports that model as not found it tries `gemini-2.5-flash-image`, then `gemini-3-pro-image`. A model you set is used as-is. Other good choices: `gemini-3-pro-image` (Nano Banana Pro, best quality and 4K) and `gemini-3.1-flash-lite-image` (cheapest). Requests go to `https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent` with the key in the `x-goog-api-key` header, never in the URL.
+
+Google option support:
+
+- `aspect_ratio`: `auto`, `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`. `size` selects shape only, as with xAI.
+- `resolution`: `1k`, `2k`, `4k`; above `1k` needs a Gemini 3 image model.
+- `quality` and `background` are not in the Google schema.
+- `edit_image` sends one to five PNG, JPEG, or WebP references inline. Output is converted locally with Sharp to match `output_format`.
+
 ### Using Grok Imagine
 
 The plugin reuses your active xAI connection, including SuperGrok subscription OAuth. If needed, run `/connect`, select xAI, and sign in with your subscription or supply an API key. Credentials are resolved through OpenCode again at execution so refreshed OAuth tokens are used. Both authentication types use `https://api.x.ai/v1/images/generations` and `/images/edits`; account limits and model access still apply. Select an xAI session model to use its image connector, or configure it as the fallback for sessions without an available connector:
@@ -137,7 +156,7 @@ The plugin reuses your active xAI connection, including SuperGrok subscription O
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "github:apoorvdarshan/opencode-chatgpt-grok-image-gen",
+      "package": "github:apoorvdarshan/opencode-image-gen",
       "options": { "fallbackConnector": "xai" },
     },
   ],
@@ -162,12 +181,12 @@ Generates a brand-new image from text through the configured AI image-generation
 
 | Argument | Values | Default |
 | --- | --- | --- |
-| `connector` | Single value fixed by the current tool schema: `openai` or `xai` | required; selected automatically |
+| `connector` | Single value fixed by the current tool schema: `openai`, `xai`, or `google` | required; selected automatically |
 | `prompt` | Image description | required |
 | `size` | `auto`, `1024x1024`, `1536x1024`, `1024x1536` | `auto` |
-| `aspect_ratio` | xAI only: `auto`, `1:1`, `3:4`, `4:3`, `9:16`, `16:9`, `2:3`, `3:2`, `9:19.5`, `19.5:9`, `9:20`, `20:9`, `1:2`, `2:1`, `21:9`, `5:2` | service default |
-| `resolution` | xAI only: `1k`, `2k` | service default (`1k`) |
-| `quality` | `auto`, `low`, `medium`, `high` | `auto` |
+| `aspect_ratio` | xAI: `auto`, `1:1`, `3:4`, `4:3`, `9:16`, `16:9`, `2:3`, `3:2`, `9:19.5`, `19.5:9`, `9:20`, `20:9`, `1:2`, `2:1`, `21:9`, `5:2`. Google: see above | service default |
+| `resolution` | xAI: `1k`, `2k`. Google: `1k`, `2k`, `4k` | service default (`1k`) |
+| `quality` | `auto`, `low`, `medium`, `high` (not offered for Google) | `auto` |
 | `background` | `auto`, `opaque`, `transparent` | `auto` |
 | `output_format` | `png`, `webp`, `jpeg` | `png` |
 | `directory` | Directory relative to the session working directory; use `.` for the working directory | required |
@@ -214,14 +233,14 @@ Directories and reference paths resolve from the active session's working direct
 1. Before model dispatch, the plugin reads the effective request provider and resolves its image connector or the configured fallback through `ctx.integration.connection`.
 2. It narrows the direct tool schemas to that connector's arguments, with a fixed `connector` value.
 3. At execution, it validates the supplied arguments, reads the session working directory, and resolves the pinned connector's credentials again. It does not switch connectors mid-call.
-4. OpenAI sends a Responses request to ChatGPT's Codex backend with the hosted `image_generation` tool using the configured OpenAI image model. xAI sends a JSON request to `https://api.x.ai/v1/images/generations` or `/edits` using `grok-imagine-image-2.0` and base64 output.
+4. OpenAI sends a Responses request to ChatGPT's Codex backend with the hosted `image_generation` tool using the configured OpenAI image model. xAI sends a JSON request to `https://api.x.ai/v1/images/generations` or `/edits` using `grok-imagine-image-2.0` and base64 output. Google sends a `generateContent` request to the Gemini API with image output enabled.
 5. The returned image is written inside the session working directory and returned as OpenCode file content so the model can inspect it.
 
 Credentials are used only for connector requests and are not added to tool output. Provider HTTP errors include the status and verbatim response body; Codex stream failures preserve the full error event, including codes and messages. Connection-resolution errors are also surfaced to the model. Whenever fallback is selected, the model context and tool descriptions identify the fallback connector and the reason. Result metadata identifies the connector, model, and billing mode (`subscription` or `api`).
 
 ## Limitations
 
-- This is an unofficial third-party plugin, not affiliated with OpenAI, xAI, or OpenCode.
+- This is an unofficial third-party plugin, not affiliated with OpenAI, xAI, Google, or OpenCode.
 - Subscription image generation uses the undocumented Codex endpoint OpenCode already uses for ChatGPT chat (`https://chatgpt.com/backend-api/codex/responses`). It can change without notice.
 - Pixel-precise mask inpainting is not supported on the OAuth path.
 - Image availability and usage limits depend on the connected ChatGPT account. If the subscription endpoint rejects Sunburst, the tool reports the error instead of silently switching to another model, provider, or billing method.
@@ -229,6 +248,8 @@ Credentials are used only for connector requests and are not added to tool outpu
 Use must comply with OpenAI's [Terms of Use](https://openai.com/policies/row-terms-of-use/) and [Usage Policies](https://openai.com/policies/usage-policies/).
 
 For xAI capabilities and billing, see the official [image generation guide](https://docs.x.ai/developers/model-capabilities/images/generation), [image editing guide](https://docs.x.ai/developers/model-capabilities/images/editing), and [pricing](https://docs.x.ai/developers/pricing).
+
+For Gemini image models and billing, see Google's [image generation guide](https://ai.google.dev/gemini-api/docs/image-generation) and [pricing](https://ai.google.dev/gemini-api/docs/pricing).
 
 ## Development
 

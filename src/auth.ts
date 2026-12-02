@@ -22,6 +22,23 @@ export const resolveXaiAuth = async (integration: Context["integration"]): Promi
   )
 }
 
+// Gemini API keys come from OpenCode's Google connection, or GEMINI_API_KEY /
+// GOOGLE_API_KEY in the OpenCode service environment.
+export const resolveGoogleAuth = async (
+  integration: Context["integration"],
+  env: Record<string, string | undefined> = process.env,
+): Promise<{ key: string; billing: "api" }> => {
+  const connection = await integration.connection.active("google")
+  const credential = connection ? await integration.connection.resolve(connection) : undefined
+  if (credential?.type === "key" && credential.key.trim()) return { key: credential.key, billing: "api" }
+  const key = env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim()
+  if (key) return { key, billing: "api" }
+  throw new ConnectorUnavailableError(
+    "google",
+    "No Gemini API key. In OpenCode, run /connect and add a Google (Gemini) API key, or set GEMINI_API_KEY.",
+  )
+}
+
 const CONNECT_HINT =
   "No active OpenAI ChatGPT connection. In OpenCode, run /connect and sign in with ChatGPT."
 

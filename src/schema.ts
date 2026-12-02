@@ -1,5 +1,6 @@
 import { CONNECTOR_IDS, type ConnectorId } from "./config.ts"
 import {
+  GOOGLE_ASPECT_RATIOS,
   IMAGE_ASPECT_RATIOS,
   IMAGE_RESOLUTIONS,
   IMAGE_BACKGROUNDS,
@@ -35,19 +36,19 @@ const editPromptProperty = {
 const sizeProperty = {
   type: "string",
   enum: [...IMAGE_SIZES],
-  description: "Image size. Defaults to auto. On xAI, explicit sizes select aspect ratio only, not exact pixel dimensions. Cannot combine with aspect_ratio.",
+  description: "Image size. Defaults to auto. On xAI and Google, explicit sizes select aspect ratio only, not exact pixel dimensions. Cannot combine with aspect_ratio.",
 } as const
 
 const qualityProperty = {
   type: "string",
   enum: [...IMAGE_QUALITIES],
-  description: "Generation quality. Defaults to auto. xAI supports auto, low, and medium only.",
+  description: "Generation quality. Defaults to auto. xAI supports auto, low, and medium only; Google supports auto only.",
 } as const
 
 const backgroundProperty = {
   type: "string",
   enum: [...IMAGE_BACKGROUNDS],
-  description: "Background treatment. Defaults to auto. xAI supports auto only.",
+  description: "Background treatment. Defaults to auto. xAI and Google support auto only.",
 } as const
 
 const outputFormatProperty = {
@@ -65,13 +66,13 @@ const directoryProperty = {
 const aspectRatioProperty = {
   type: "string",
   enum: [...IMAGE_ASPECT_RATIOS],
-  description: "xAI only: output aspect ratio. Omit for model defaults; cannot combine with an explicit size.",
+  description: "xAI and Google: output aspect ratio. Omit for model defaults; cannot combine with an explicit size.",
 } as const
 
 const resolutionProperty = {
   type: "string",
   enum: [...IMAGE_RESOLUTIONS],
-  description: "xAI only: resolution tier, 1k or 2k. Defaults to the service default (1k).",
+  description: "xAI (1k, 2k) and Google (1k, 2k, 4k; Gemini 3 models only above 1k): resolution tier. Defaults to the service default (1k).",
 } as const
 
 const fileNameProperty = {
@@ -126,9 +127,23 @@ export const editImageInput = {
 
 // The registered schema accepts both connectors so OpenCode can validate execution.
 // The model only sees one of these narrower, request-local schemas.
+const XAI_ASPECT_RATIOS = IMAGE_ASPECT_RATIOS.filter((ratio) => ratio !== "4:5" && ratio !== "5:4")
+
+const aspectRatiosFor = (connector: ConnectorId): readonly string[] =>
+  connector === "google" ? ["auto", ...GOOGLE_ASPECT_RATIOS] : XAI_ASPECT_RATIOS
+
+const resolutionsFor = (connector: ConnectorId): readonly string[] =>
+  connector === "google" ? [...IMAGE_RESOLUTIONS] : ["1k", "2k"]
+
+const qualitiesFor = (connector: ConnectorId): readonly string[] =>
+  connector === "openai" ? [...IMAGE_QUALITIES] : connector === "xai" ? ["auto", "low", "medium"] : ["auto"]
+
+// The registered schema accepts every connector so OpenCode can validate execution.
+// The model only sees one of these narrower, request-local schemas.
 export const imageInputForConnector = (action: ImageAction, connector: ConnectorId) => {
   const base = action === "generate" ? generateImageInput : editImageInput
-  const { aspect_ratio, resolution, background, ...common } = base.properties
+  const { aspect_ratio, resolution, background, quality, ...common } = base.properties
+  const label = connector === "google" ? "Google" : "xAI"
   return structuredClone({
     ...base,
     properties: {
@@ -138,16 +153,27 @@ export const imageInputForConnector = (action: ImageAction, connector: Connector
         ...sizeProperty,
         description: connector === "openai"
           ? "Image size in pixels. Defaults to auto."
-          : sizeProperty.description,
+          : "Image size. Defaults to auto. Explicit sizes select aspect ratio only, not exact pixel dimensions. Cannot combine with aspect_ratio.",
       },
-      quality: {
-        ...qualityProperty,
-        enum: connector === "openai" ? [...IMAGE_QUALITIES] : ["auto", "low", "medium"],
-        description: "Generation quality. Defaults to auto.",
-      },
+      ...(connector === "google" ? {} : {
+        quality: { ...quality, enum: [...qualitiesFor(connector)], description: "Generation quality. Defaults to auto." },
+      }),
       ...(connector === "openai"
         ? { background: { ...background, description: "Background treatment. Defaults to auto." } }
-        : { aspect_ratio, resolution }),
+        : {
+          aspect_ratio: {
+            ...aspect_ratio,
+            enum: [...aspectRatiosFor(connector)],
+            description: `${label}: output aspect ratio. Omit for model defaults; cannot combine with an explicit size.`,
+          },
+          resolution: {
+            ...resolution,
+            enum: [...resolutionsFor(connector)],
+            description: connector === "google"
+              ? "Resolution tier: 1k, 2k, or 4k (2k and 4k need a Gemini 3 image model). Defaults to 1k."
+              : "Resolution tier, 1k or 2k. Defaults to the service default (1k).",
+          },
+        }),
     },
   })
 }
@@ -165,8 +191,14 @@ export const parseImageToolInput = (input: unknown, action: ImageAction) => {
     }
   }
   const options = parseImageOptions(input, action)
-  if (connector === "xai" && options.quality === "high") {
-    throw new Error("xAI supports quality auto, low, or medium, not high.")
+  if (!qualitiesFor(connector).includes(options.quality)) {
+    throw new Error(`${connector} supports quality ${qualitiesFor(connector).join(", ")}, not ${options.quality}.`)
+  }
+  if (options.aspectRatio !== undefined && !aspectRatiosFor(connector).includes(options.aspectRatio)) {
+    throw new Error(`${connector} supports aspect ratios: ${aspectRatiosFor(connector).join(", ")}.`)
+  }
+  if (options.resolution !== undefined && !resolutionsFor(connector).includes(options.resolution)) {
+    throw new Error(`${connector} supports resolutions: ${resolutionsFor(connector).join(", ")}.`)
   }
   return { connector, options }
 }

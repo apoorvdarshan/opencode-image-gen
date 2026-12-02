@@ -1,4 +1,4 @@
-export const CONNECTOR_IDS = ["openai", "xai"] as const
+export const CONNECTOR_IDS = ["openai", "xai", "google"] as const
 export const DEFAULT_OPENAI_MODEL = "gpt-image-2.6-sunburst"
 
 export type ConnectorId = (typeof CONNECTOR_IDS)[number]
@@ -7,6 +7,7 @@ export interface PluginConfig {
   fallbackConnector?: ConnectorId
   openaiModel?: string
   openaiDispatcherModel?: string
+  googleModel?: string
 }
 
 const isConnectorId = (value: string): value is ConnectorId =>
@@ -28,6 +29,13 @@ export const parsePluginConfig = (options: Readonly<Record<string, unknown>>): P
       throw new Error("openaiDispatcherModel must be a Codex chat model ID, such as gpt-6.1-sol.")
     }
     config.openaiDispatcherModel = model
+  }
+  if (options.googleModel !== undefined) {
+    const model = options.googleModel
+    if (typeof model !== "string" || model !== model.trim() || !/^gemini-[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(model)) {
+      throw new Error("googleModel must be a Gemini image model ID, such as gemini-3-pro-image.")
+    }
+    config.googleModel = model
   }
   const fallback = options.fallbackConnector
   if (fallback === undefined || fallback === null || fallback === false) {

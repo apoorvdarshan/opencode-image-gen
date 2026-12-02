@@ -1,15 +1,15 @@
 {
-  "name": "opencode-chatgpt-grok-image-gen",
+  "name": "opencode-image-gen",
   "version": "0.1.0",
-  "description": "Generate and edit images in OpenCode V2 with your ChatGPT or SuperGrok subscription (GPT Image and Grok Imagine), or an xAI API key.",
+  "description": "Generate and edit images in OpenCode V2 with ChatGPT (GPT Image), SuperGrok or xAI (Grok Imagine), and Gemini (Nano Banana).",
   "author": "Marcio Costa Silva",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen.git"
+    "url": "git+https://github.com/apoorvdarshan/opencode-image-gen.git"
   },
-  "homepage": "https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen#readme",
+  "homepage": "https://github.com/apoorvdarshan/opencode-image-gen#readme",
   "bugs": {
-    "url": "https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen/issues"
+    "url": "https://github.com/apoorvdarshan/opencode-image-gen/issues"
   },
   "keywords": [
     "opencode",
@@ -22,7 +22,10 @@
     "xai",
     "grok",
     "supergrok",
-    "grok-imagine"
+    "grok-imagine",
+    "gemini",
+    "nano-banana",
+    "google"
   ],
   "license": "MIT",
   "type": "module",

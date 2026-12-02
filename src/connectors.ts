@@ -1,5 +1,6 @@
 import type { Context } from "@opencode-ai/plugin/promise/plugin"
-import { resolveOpenAIOauth, resolveXaiAuth } from "./auth.ts"
+import { resolveGoogleAuth, resolveOpenAIOauth, resolveXaiAuth } from "./auth.ts"
+import { buildGoogleRequest, DEFAULT_GOOGLE_MODEL, generateWithGoogle, googleModelCandidates } from "./google.ts"
 import { buildXaiRequest, generateWithXai, XAI_IMAGE_MODEL } from "./xai.ts"
 import { buildCodexRequest, generateWithDispatcher } from "./codex.ts"
 import { DispatcherSelector } from "./dispatcher.ts"
@@ -86,6 +87,27 @@ const xai: ImageConnector = {
   },
 }
 
+const google = (pinned?: string): ImageConnector => ({
+  id: "google",
+  model: pinned ?? DEFAULT_GOOGLE_MODEL,
+  async resolve(integration) {
+    const auth = await resolveGoogleAuth(integration)
+    return {
+      billing: auth.billing,
+      generate: async ({ options, action, imageDataUrls, requestId }) => {
+        const { model: _, ...image } = await generateWithGoogle(
+          auth.key,
+          googleModelCandidates(pinned),
+          (model) => buildGoogleRequest(options, action, imageDataUrls, model),
+          options.outputFormat,
+          requestId,
+        )
+        return image
+      },
+    }
+  },
+})
+
 const unavailableMessage = (provider: string | undefined): string => {
   const current = provider ? `"${provider}"` : "the current session"
   return (
@@ -99,7 +121,9 @@ export const resolveConnector = async (
   id: ConnectorId,
   config: PluginConfig = {},
 ) => {
-  const connector = id === "openai" ? openai(config.openaiModel ?? DEFAULT_OPENAI_MODEL, config.openaiDispatcherModel) : xai
+  const connector = id === "openai"
+    ? openai(config.openaiModel ?? DEFAULT_OPENAI_MODEL, config.openaiDispatcherModel)
+    : id === "google" ? google(config.googleModel) : xai
   const resolved = await connector.resolve(integration)
   return {
     id,
