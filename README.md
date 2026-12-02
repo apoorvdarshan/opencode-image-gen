@@ -6,7 +6,7 @@ Generate and edit images in OpenCode V2 with three connectors: **OpenAI** (GPT I
 
 | Connector | Model | Authentication | Billing |
 | --- | --- | --- | --- |
-| `openai` | `gpt-image-2.6-sunburst` by default; configurable | ChatGPT/Codex OAuth | Connected ChatGPT subscription |
+| `openai` | `gpt-image-2.6-sunburst` by default; configurable | ChatGPT/Codex OAuth or OpenAI API key | ChatGPT subscription, or API usage with a key |
 | `xai` | `grok-imagine-image-2.0` | SuperGrok OAuth or xAI API key | Connected subscription or API credits, according to the credential type |
 | `google` | `gemini-3.1-flash-image` (Nano Banana 2) by default; configurable | Gemini API key (`/connect` Google, or `GEMINI_API_KEY`) | Gemini API usage |
 
@@ -14,7 +14,7 @@ Generate and edit images in OpenCode V2 with three connectors: **OpenAI** (GPT I
 
 - OpenCode V2 (`opencode2`)
 - At least one supported connection:
-  - **OpenAI:** ChatGPT (Plus / Pro / Business) OAuth with a plan that includes Codex image generation; platform API keys are not supported by this connector.
+  - **OpenAI:** ChatGPT (Plus / Pro / Business) OAuth with a plan that includes Codex image generation; or an OpenAI platform API key with image-model access (billed per image through the official Images API).
   - **xAI:** a SuperGrok OAuth connection with Imagine access, or an API key with access to Grok Imagine and available API credits.
   - **Google:** a Gemini API key with image-model quota (from [Google AI Studio](https://aistudio.google.com/apikey)). Free-tier keys usually have no quota for image models.
 
@@ -90,7 +90,7 @@ Omit the option or set it to `false` to fail instead of falling back:
 "options": { "fallbackConnector": false }
 ```
 
-The OpenAI connector requires an active ChatGPT OAuth connection. API-key credentials are rejected with guidance to use `/connect`.
+The OpenAI connector accepts either credential type from `/connect`. A ChatGPT OAuth login goes through the Codex backend and counts against your subscription. An OpenAI API key uses the official Images API (`https://api.openai.com/v1/images/generations` and `/edits`) with the same `openaiModel`, billed per image to the API account; `openaiDispatcherModel` only applies to OAuth.
 
 ### Choose a GPT Image model
 

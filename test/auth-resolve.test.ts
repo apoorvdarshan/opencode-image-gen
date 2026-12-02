@@ -29,7 +29,7 @@ test("resolves ChatGPT OAuth credentials", async () => {
 })
 
 test("rejects a missing connection", async () => {
-  await expect(resolveOpenAIOauth(fakeIntegration(undefined))).rejects.toThrow("No active OpenAI ChatGPT connection")
+  await expect(resolveOpenAIOauth(fakeIntegration(undefined))).rejects.toThrow("No active OpenAI connection")
 })
 
 test("rejects an API key connection", async () => {

@@ -1,5 +1,6 @@
 import type { Context } from "@opencode-ai/plugin/promise/plugin"
-import { resolveGoogleAuth, resolveOpenAIOauth, resolveXaiAuth } from "./auth.ts"
+import { resolveGoogleAuth, resolveOpenAIAuth, resolveXaiAuth } from "./auth.ts"
+import { buildOpenAIApiRequest, generateWithOpenAIApi } from "./openai-api.ts"
 import { buildGoogleRequest, DEFAULT_GOOGLE_MODEL, generateWithGoogle, googleModelCandidates } from "./google.ts"
 import { buildXaiRequest, generateWithXai, XAI_IMAGE_MODEL } from "./xai.ts"
 import { buildCodexRequest, generateWithDispatcher } from "./codex.ts"
@@ -53,12 +54,24 @@ const openai = (model: string, dispatcher?: string): ImageConnector => ({
   id: "openai",
   model,
   async resolve(integration) {
-    const auth = await resolveOpenAIOauth(integration)
+    const resolved = await resolveOpenAIAuth(integration)
+    if (resolved.type === "key") {
+      return {
+        billing: "api",
+        generate: async ({ options, action, imageDataUrls, requestId }) => {
+          if (options.aspectRatio !== undefined || options.resolution !== undefined) {
+            throw new Error("aspect_ratio and resolution are not supported by the OpenAI image connector.")
+          }
+          return generateWithOpenAIApi(resolved.key, buildOpenAIApiRequest(options, action, imageDataUrls, model), requestId)
+        },
+      }
+    }
+    const auth = resolved.auth
     return {
       billing: "subscription",
       generate: async ({ options, action, imageDataUrls, requestId }) => {
         if (options.aspectRatio !== undefined || options.resolution !== undefined) {
-          throw new Error("aspect_ratio and resolution are only supported by the xAI image connector.")
+          throw new Error("aspect_ratio and resolution are not supported by the OpenAI image connector.")
         }
         const { dispatcherModel: _, ...image } = await generateWithDispatcher(
           auth,

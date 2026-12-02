@@ -40,7 +40,7 @@ export const resolveGoogleAuth = async (
 }
 
 const CONNECT_HINT =
-  "No active OpenAI ChatGPT connection. In OpenCode, run /connect and sign in with ChatGPT."
+  "No active OpenAI connection. In OpenCode, run /connect and sign in with ChatGPT or add an OpenAI API key."
 
 const API_KEY_HINT =
   "The active OpenAI connection is an API key. This plugin only supports ChatGPT subscription OAuth. Run /connect and sign in with ChatGPT."
@@ -82,6 +82,21 @@ export const accountIdFromAccessToken = (access: string): string => {
   return accountId
 }
 
+// Either ChatGPT subscription OAuth (Codex backend) or a platform API key
+// (official Images API, billed per image).
+export const resolveOpenAIAuth = async (
+  integration: Context["integration"],
+): Promise<{ type: "oauth"; auth: CodexAuth } | { type: "key"; key: string }> => {
+  const connection = await integration.connection.active("openai")
+  if (!connection) throw new ConnectorUnavailableError("openai", CONNECT_HINT)
+  const credential = await integration.connection.resolve(connection)
+  if (credential?.type === "key") {
+    if (!credential.key.trim()) throw new ConnectorUnavailableError("openai", CONNECT_HINT)
+    return { type: "key", key: credential.key }
+  }
+  return { type: "oauth", auth: oauthFromCredential(credential) }
+}
+
 export const resolveOpenAIOauth = async (
   integration: Context["integration"],
 ): Promise<CodexAuth> => {
@@ -90,7 +105,12 @@ export const resolveOpenAIOauth = async (
     throw new ConnectorUnavailableError("openai", CONNECT_HINT)
   }
 
-  const credential = await integration.connection.resolve(connection)
+  return oauthFromCredential(await integration.connection.resolve(connection))
+}
+
+const oauthFromCredential = (
+  credential: Awaited<ReturnType<Context["integration"]["connection"]["resolve"]>>,
+): CodexAuth => {
   if (!credential) {
     throw new ConnectorUnavailableError("openai", CONNECT_HINT)
   }
