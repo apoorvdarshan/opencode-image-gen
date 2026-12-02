@@ -1,5 +1,12 @@
 # OpenCode Image Gen
 
+> [!IMPORTANT]
+> **Archived.** OpenCode now has a built-in, experimental `generate_image` tool that works with connected
+> providers' image models (for example `xai/grok-imagine-image-2.0` through a SuperGrok login). Set
+> `"experimental": { "image_generate": { "model": "<provider>/<model>" } }` in `opencode.json` and use that
+> instead. This repository is no longer maintained.
+
+
 [![CI](https://github.com/apoorvdarshan/opencode-image-gen/actions/workflows/ci.yml/badge.svg)](https://github.com/apoorvdarshan/opencode-image-gen/actions/workflows/ci.yml)
 
 Generate and edit images in OpenCode V2 with three connectors: **OpenAI** (GPT Image through an eligible **ChatGPT subscription**, no separate API key), **xAI** (**Grok Imagine** through a **SuperGrok subscription** or an xAI API key), and **Google** (**Gemini / Nano Banana** with a Gemini API key). **GPT Image 2.6 Sunburst** is the OpenAI default, and you can select a different GPT Image or Gemini model. Connectors reuse connections configured with `/connect`. The former [`opencode-gemini-imagegen-plugin`](https://github.com/apoorvdarshan/opencode-gemini-imagegen-plugin) is merged into the `google` connector. This is an MIT-licensed derivative of [Marcio Costa Silva’s `opencode-image-gen`](https://github.com/mcostasilva/opencode-image-gen).
