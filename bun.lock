@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "opencode-chatgpt-image-gen",
+      "name": "opencode-chatgpt-grok-image-gen",
       "dependencies": {
         "sharp": "^0.35.5",
       },

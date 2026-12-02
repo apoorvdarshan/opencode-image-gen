@@ -1,15 +1,15 @@
 {
-  "name": "opencode-chatgpt-image-gen",
+  "name": "opencode-chatgpt-grok-image-gen",
   "version": "0.1.0",
-  "description": "Generate and edit images in OpenCode V2 with GPT Image 2.6 Sunburst via ChatGPT subscription OAuth.",
+  "description": "Generate and edit images in OpenCode V2 with your ChatGPT or SuperGrok subscription (GPT Image and Grok Imagine), or an xAI API key.",
   "author": "Marcio Costa Silva",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/apoorvdarshan/opencode-chatgpt-image-gen.git"
+    "url": "git+https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen.git"
   },
-  "homepage": "https://github.com/apoorvdarshan/opencode-chatgpt-image-gen#readme",
+  "homepage": "https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen#readme",
   "bugs": {
-    "url": "https://github.com/apoorvdarshan/opencode-chatgpt-image-gen/issues"
+    "url": "https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen/issues"
   },
   "keywords": [
     "opencode",
@@ -20,6 +20,8 @@
     "chatgpt",
     "codex",
     "xai",
+    "grok",
+    "supergrok",
     "grok-imagine"
   ],
   "license": "MIT",

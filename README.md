@@ -1,8 +1,8 @@
-# OpenCode ChatGPT Image Gen
+# OpenCode ChatGPT & Grok Image Gen
 
-[![CI](https://github.com/apoorvdarshan/opencode-chatgpt-image-gen/actions/workflows/ci.yml/badge.svg)](https://github.com/apoorvdarshan/opencode-chatgpt-image-gen/actions/workflows/ci.yml)
+[![CI](https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen/actions/workflows/ci.yml/badge.svg)](https://github.com/apoorvdarshan/opencode-chatgpt-grok-image-gen/actions/workflows/ci.yml)
 
-Generate and edit images in OpenCode V2 through an eligible **ChatGPT subscription**, without a separate OpenAI API key. **GPT Image 2.6 Sunburst** is the default, and you can select a different GPT Image model. This MIT-licensed derivative of [Marcio Costa Silva’s `opencode-image-gen`](https://github.com/mcostasilva/opencode-image-gen) also retains the optional **xAI Grok Imagine** connector. Both reuse connections configured with `/connect`.
+Generate and edit images in OpenCode V2 with two connectors: **OpenAI** (GPT Image through an eligible **ChatGPT subscription**, no separate API key) and **xAI** (**Grok Imagine** through a **SuperGrok subscription** or an xAI API key). **GPT Image 2.6 Sunburst** is the OpenAI default, and you can select a different GPT Image model. Both reuse connections configured with `/connect`. This is an MIT-licensed derivative of [Marcio Costa Silva’s `opencode-image-gen`](https://github.com/mcostasilva/opencode-image-gen).
 
 | Connector | Model | Authentication | Billing |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Add the GitHub package to `plugins` in `~/.config/opencode/opencode.jsonc` or a 
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "github:apoorvdarshan/opencode-chatgpt-image-gen",
+      "package": "github:apoorvdarshan/opencode-chatgpt-grok-image-gen",
       "options": {
         "fallbackConnector": "openai",
       },
@@ -48,7 +48,7 @@ For local development, clone the repository and point OpenCode at its absolute d
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "/absolute/path/to/opencode-chatgpt-image-gen",
+      "package": "/absolute/path/to/opencode-chatgpt-grok-image-gen",
       "options": {
         "fallbackConnector": "openai",
       },
@@ -75,7 +75,7 @@ Set `fallbackConnector` to use another configured connector when the current pro
 {
   "plugins": [
     {
-      "package": "github:apoorvdarshan/opencode-chatgpt-image-gen",
+      "package": "github:apoorvdarshan/opencode-chatgpt-grok-image-gen",
       "options": { "fallbackConnector": "openai" },
     },
   ],
@@ -98,7 +98,7 @@ Omit `openaiModel` to use the plugin default. To switch models for both `generat
 {
   "plugins": [
     {
-      "package": "github:apoorvdarshan/opencode-chatgpt-image-gen",
+      "package": "github:apoorvdarshan/opencode-chatgpt-grok-image-gen",
       "options": {
         "fallbackConnector": "openai",
         "openaiModel": "gpt-image-2.6-flare"
@@ -137,7 +137,7 @@ The plugin reuses your active xAI connection, including SuperGrok subscription O
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "github:apoorvdarshan/opencode-chatgpt-image-gen",
+      "package": "github:apoorvdarshan/opencode-chatgpt-grok-image-gen",
       "options": { "fallbackConnector": "xai" },
     },
   ],
