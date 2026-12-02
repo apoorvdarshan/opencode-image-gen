@@ -6,6 +6,7 @@ export type ConnectorId = (typeof CONNECTOR_IDS)[number]
 export interface PluginConfig {
   fallbackConnector?: ConnectorId
   openaiModel?: string
+  openaiDispatcherModel?: string
 }
 
 const isConnectorId = (value: string): value is ConnectorId =>
@@ -19,6 +20,14 @@ export const parsePluginConfig = (options: Readonly<Record<string, unknown>>): P
       throw new Error("openaiModel must be a GPT Image model ID, such as gpt-image-2.6-sunburst.")
     }
     config.openaiModel = options.openaiModel
+  }
+  if (options.openaiDispatcherModel !== undefined) {
+    const model = options.openaiDispatcherModel
+    if (typeof model !== "string" || model !== model.trim() || !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(model) ||
+        model.startsWith("gpt-image-")) {
+      throw new Error("openaiDispatcherModel must be a Codex chat model ID, such as gpt-6.1-sol.")
+    }
+    config.openaiDispatcherModel = model
   }
   const fallback = options.fallbackConnector
   if (fallback === undefined || fallback === null || fallback === false) {

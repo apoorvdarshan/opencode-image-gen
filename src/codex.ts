@@ -1,9 +1,11 @@
 import type { CodexAuth, GeneratedImage, ImageAction, ImageOptions } from "./types.ts"
 import { DEFAULT_OPENAI_MODEL } from "./config.ts"
+import { DEFAULT_DISPATCHER_MODEL, isModelUnavailableError, type DispatcherSelector } from "./dispatcher.ts"
 
 export const CODEX_RESPONSES_URL = "https://chatgpt.com/backend-api/codex/responses"
 // The dispatcher must support ChatGPT/Codex OAuth, independently of the image model.
-export const RESPONSE_MODEL = "gpt-6.1-sol"
+// It is chosen per account by DispatcherSelector; this is the offline default.
+export const RESPONSE_MODEL = DEFAULT_DISPATCHER_MODEL
 export const ORIGINATOR = "opencode-image-gen"
 
 interface CodexContentItem {
@@ -47,6 +49,7 @@ export const buildCodexRequest = (
   imageDataUrls: string[],
   sessionId: string,
   imageModel: string = DEFAULT_OPENAI_MODEL,
+  dispatcherModel: string = RESPONSE_MODEL,
 ): CodexRequest => {
   const content: CodexContentItem[] = [{ type: "input_text", text: userTextFor(action, options.prompt) }]
   for (const image_url of imageDataUrls) {
@@ -54,7 +57,7 @@ export const buildCodexRequest = (
   }
 
   return {
-    model: RESPONSE_MODEL,
+    model: dispatcherModel,
     store: false,
     stream: true,
     instructions: instructionsFor(action),
@@ -171,8 +174,46 @@ export const generateWithCodex = async (
 
   const body = await response.text()
   if (!response.ok) {
-    throw new Error(`Codex image request failed (${response.status}): ${body}`)
+    throw new CodexHttpError(response.status, body)
   }
 
   return parseCodexImageResponse(body)
+}
+
+export class CodexHttpError extends Error {
+  constructor(readonly status: number, readonly body: string) {
+    super(`Codex image request failed (${status}): ${body}`)
+  }
+}
+
+// Tries the account's accessible dispatcher models, best first, moving on only
+// when the server says a model is not available to this account.
+export const generateWithDispatcher = async (
+  auth: CodexAuth,
+  selector: DispatcherSelector,
+  build: (dispatcherModel: string) => CodexRequest,
+  sessionId: string,
+  send: typeof generateWithCodex = generateWithCodex,
+): Promise<GeneratedImage & { dispatcherModel: string }> => {
+  const candidates = await selector.candidates(auth)
+  if (candidates.length === 0) {
+    throw new Error(
+      "No Codex dispatcher model is available to this ChatGPT account. Set the plugin option \"openaiDispatcherModel\" to a model your plan supports.",
+    )
+  }
+  const refused: string[] = []
+  for (const model of candidates) {
+    try {
+      const image = await send(auth, build(model), sessionId)
+      return { ...image, dispatcherModel: model }
+    } catch (error) {
+      if (!(error instanceof CodexHttpError) || !isModelUnavailableError(error.status, error.body)) throw error
+      selector.reject(auth, model)
+      refused.push(model)
+    }
+  }
+  throw new Error(
+    `None of the Codex dispatcher models are available to this ChatGPT account (tried: ${refused.join(", ")}). ` +
+      `Set the plugin option "openaiDispatcherModel" to a model your plan supports.`,
+  )
 }

@@ -1,0 +1,102 @@
+import type { CodexAuth } from "./types.ts"
+
+// Lists the Codex models the signed-in ChatGPT account can use. The catalog
+// depends on the plan (Free, Plus, Pro, Business, ...), so a hardcoded
+// dispatcher can be rejected with model_not_in_accessible_catalog.
+export const CODEX_MODELS_URL = "https://chatgpt.com/backend-api/codex/models"
+// The server hides models that need a newer client than the one reported.
+export const CODEX_CLIENT_VERSION = "99.0.0"
+// Used when discovery is unavailable, and as the last automatic candidate.
+export const DEFAULT_DISPATCHER_MODEL = "gpt-6.1-sol"
+
+const CACHE_MS = 60 * 60 * 1000
+
+interface CatalogEntry {
+  slug: string
+  priority: number
+}
+
+const asRecord = (value: unknown): Record<string, unknown> | undefined =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined
+
+// Returns accessible model slugs, best first. The server orders its catalog
+// with `priority` (lowest = recommended default); hidden models are skipped.
+export const parseModelCatalog = (body: unknown): string[] => {
+  const root = asRecord(body)
+  const list = Array.isArray(root?.models) ? root.models : Array.isArray(root?.data) ? root.data : []
+  const entries: CatalogEntry[] = []
+  list.forEach((value, index) => {
+    const model = asRecord(value)
+    const slug = typeof model?.slug === "string" ? model.slug : typeof model?.id === "string" ? model.id : undefined
+    if (!slug || !slug.trim()) return
+    if (model?.visibility === "hide" || model?.visibility === "none") return
+    if (model?.supported_in_api === false) return
+    const priority = typeof model?.priority === "number" ? model.priority : Number.MAX_SAFE_INTEGER - list.length + index
+    entries.push({ slug, priority })
+  })
+  entries.sort((a, b) => a.priority - b.priority)
+  return [...new Set(entries.map((entry) => entry.slug))]
+}
+
+export const isModelUnavailableError = (status: number, body: string): boolean =>
+  (status === 400 || status === 403 || status === 404) &&
+  /model_not_found|model_not_in_accessible_catalog|model is not supported/i.test(body)
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>
+
+interface CacheEntry {
+  models: string[]
+  expires: number
+}
+
+export class DispatcherSelector {
+  private cache = new Map<string, CacheEntry>()
+  private rejected = new Map<string, Set<string>>()
+
+  constructor(
+    private readonly pinned?: string,
+    private readonly fetcher: Fetch = (input, init) => fetch(input, init),
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  // Ordered candidates for this account. A pinned model is used as-is.
+  async candidates(auth: CodexAuth): Promise<string[]> {
+    if (this.pinned) return [this.pinned]
+    const rejected = this.rejected.get(auth.accountId) ?? new Set<string>()
+    const discovered = await this.discover(auth)
+    const ordered = [...discovered, ...(discovered.length ? [] : [DEFAULT_DISPATCHER_MODEL])]
+    return ordered.filter((model) => !rejected.has(model))
+  }
+
+  // Remember a model the server refused, so later calls skip it.
+  reject(auth: CodexAuth, model: string): void {
+    if (this.pinned) return
+    const set = this.rejected.get(auth.accountId) ?? new Set<string>()
+    set.add(model)
+    this.rejected.set(auth.accountId, set)
+  }
+
+  private async discover(auth: CodexAuth): Promise<string[]> {
+    const cached = this.cache.get(auth.accountId)
+    if (cached && cached.expires > this.now()) return cached.models
+    let models: string[] = []
+    try {
+      const url = `${CODEX_MODELS_URL}?client_version=${encodeURIComponent(CODEX_CLIENT_VERSION)}`
+      const response = await this.fetcher(url, {
+        headers: {
+          authorization: `Bearer ${auth.access}`,
+          "chatgpt-account-id": auth.accountId,
+          accept: "application/json",
+        },
+      })
+      if (response.ok) models = parseModelCatalog(await response.json())
+    } catch {
+      // Discovery is best effort; fall back to the default dispatcher.
+    }
+    // Only cache successful discovery, so a transient failure is retried.
+    if (models.length) this.cache.set(auth.accountId, { models, expires: this.now() + CACHE_MS })
+    return models
+  }
+}

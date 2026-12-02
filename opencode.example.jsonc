@@ -8,6 +8,8 @@
         // The current session's supported connector takes precedence over this fallback.
         "fallbackConnector": "openai"
         // Optional: set "openaiModel" to a GPT Image model supported by your subscription.
+        // Optional: set "openaiDispatcherModel" to pin the Codex chat model; by default the
+        // best model available to your ChatGPT plan is picked automatically.
       }
     }
   ]

@@ -110,6 +110,22 @@ Omit `openaiModel` to use the plugin default. To switch models for both `generat
 
 [Sunburst](https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst) is aimed at detailed compositions and edits; [Flare](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare) is aimed at faster iteration. Your ChatGPT subscription and its Codex endpoint must support the selected model; availability in the public Image API alone does not imply subscription access. An unsupported model produces the upstream error. The plugin does not silently switch to a different model or billing method, and this setting does not affect the xAI connector.
 
+### Dispatcher model (picked for your plan)
+
+The OpenAI connector sends each request through a Codex chat model (the *dispatcher*) that calls the `image_generation` tool. Which chat models a ChatGPT account can use depends on its plan, so the plugin chooses automatically:
+
+1. It reads the Codex model catalog for your account (`/backend-api/codex/models`), skips hidden models, and orders the rest by the server's priority, best first. Results are cached per account for an hour.
+2. If the server refuses a dispatcher as unavailable to your account (`model_not_found` / `model_not_in_accessible_catalog`), the plugin tries the next one and skips the refused model for the rest of the session. Other errors are never retried.
+3. If the catalog can't be read, it uses the built-in default dispatcher.
+
+To pin a dispatcher instead, set `openaiDispatcherModel`. A pinned model turns off discovery and fallback:
+
+```jsonc
+"options": { "openaiDispatcherModel": "gpt-6.1-sol" }
+```
+
+This only selects the chat model that runs the tool. The image model is still `openaiModel`, and the plugin never switches image models on its own.
+
 ### Using Grok Imagine
 
 The plugin reuses your active xAI connection, including SuperGrok subscription OAuth. If needed, run `/connect`, select xAI, and sign in with your subscription or supply an API key. Credentials are resolved through OpenCode again at execution so refreshed OAuth tokens are used. Both authentication types use `https://api.x.ai/v1/images/generations` and `/images/edits`; account limits and model access still apply. Select an xAI session model to use its image connector, or configure it as the fallback for sessions without an available connector:

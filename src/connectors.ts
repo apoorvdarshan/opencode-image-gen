@@ -1,7 +1,8 @@
 import type { Context } from "@opencode-ai/plugin/promise/plugin"
 import { resolveOpenAIOauth, resolveXaiAuth } from "./auth.ts"
 import { buildXaiRequest, generateWithXai, XAI_IMAGE_MODEL } from "./xai.ts"
-import { buildCodexRequest, generateWithCodex } from "./codex.ts"
+import { buildCodexRequest, generateWithDispatcher } from "./codex.ts"
+import { DispatcherSelector } from "./dispatcher.ts"
 import {
   CONNECTOR_IDS,
   DEFAULT_OPENAI_MODEL,
@@ -35,7 +36,19 @@ interface ImageConnector {
   }>
 }
 
-const openai = (model: string): ImageConnector => ({
+// One selector per pinned setting, so discovery results are reused across calls.
+const selectors = new Map<string, DispatcherSelector>()
+const selectorFor = (pinned: string | undefined): DispatcherSelector => {
+  const key = pinned ?? ""
+  let selector = selectors.get(key)
+  if (!selector) {
+    selector = new DispatcherSelector(pinned)
+    selectors.set(key, selector)
+  }
+  return selector
+}
+
+const openai = (model: string, dispatcher?: string): ImageConnector => ({
   id: "openai",
   model,
   async resolve(integration) {
@@ -46,8 +59,13 @@ const openai = (model: string): ImageConnector => ({
         if (options.aspectRatio !== undefined || options.resolution !== undefined) {
           throw new Error("aspect_ratio and resolution are only supported by the xAI image connector.")
         }
-        const request = buildCodexRequest(options, action, imageDataUrls, requestId, model)
-        return generateWithCodex(auth, request, requestId)
+        const { dispatcherModel: _, ...image } = await generateWithDispatcher(
+          auth,
+          selectorFor(dispatcher),
+          (dispatcherModel) => buildCodexRequest(options, action, imageDataUrls, requestId, model, dispatcherModel),
+          requestId,
+        )
+        return image
       },
     }
   },
@@ -81,7 +99,7 @@ export const resolveConnector = async (
   id: ConnectorId,
   config: PluginConfig = {},
 ) => {
-  const connector = id === "openai" ? openai(config.openaiModel ?? DEFAULT_OPENAI_MODEL) : xai
+  const connector = id === "openai" ? openai(config.openaiModel ?? DEFAULT_OPENAI_MODEL, config.openaiDispatcherModel) : xai
   const resolved = await connector.resolve(integration)
   return {
     id,

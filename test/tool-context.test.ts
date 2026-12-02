@@ -245,7 +245,9 @@ test("plugin registers direct image tools and narrows them through the actual co
     expect(event.tools[name]!.description).toContain("gpt-image-2.6-flare")
   }
   let calls = 0
-  globalThis.fetch = (async (_url, init) => {
+  globalThis.fetch = (async (url, init) => {
+    // Model discovery unavailable: the default dispatcher is used.
+    if (String(url).includes("/codex/models")) return new Response("not found", { status: 404 })
     calls++
     const body = JSON.parse(String(init?.body))
     expect(body.tools[0].model).toBe("gpt-image-2.6-flare")
