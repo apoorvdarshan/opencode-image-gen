@@ -44,6 +44,11 @@ export const isModelUnavailableError = (status: number, body: string): boolean =
   (status === 400 || status === 403 || status === 404) &&
   /model_not_found|model_not_in_accessible_catalog|model is not supported/i.test(body)
 
+// The server drops tools the account's plan cannot use, then rejects the
+// forced tool_choice. Every dispatcher fails the same way, so don't retry.
+export const isImageToolUnavailableError = (status: number, body: string): boolean =>
+  status === 400 && /Tool choice 'image_generation' not found/i.test(body)
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
 interface CacheEntry {

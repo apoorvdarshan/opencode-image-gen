@@ -124,6 +124,8 @@ To pin a dispatcher instead, set `openaiDispatcherModel`. A pinned model turns o
 "options": { "openaiDispatcherModel": "gpt-6.1-sol" }
 ```
 
+Codex image generation also depends on the plan. On plans without it, such as ChatGPT Free, the server removes the `image_generation` tool from every request; the plugin reports this directly instead of trying other models. Use the xAI connector or a plan that includes image generation.
+
 This only selects the chat model that runs the tool. The image model is still `openaiModel`, and the plugin never switches image models on its own.
 
 ### Using Grok Imagine

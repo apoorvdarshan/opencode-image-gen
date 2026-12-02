@@ -1,6 +1,6 @@
 import type { CodexAuth, GeneratedImage, ImageAction, ImageOptions } from "./types.ts"
 import { DEFAULT_OPENAI_MODEL } from "./config.ts"
-import { DEFAULT_DISPATCHER_MODEL, isModelUnavailableError, type DispatcherSelector } from "./dispatcher.ts"
+import { DEFAULT_DISPATCHER_MODEL, isImageToolUnavailableError, isModelUnavailableError, type DispatcherSelector } from "./dispatcher.ts"
 
 export const CODEX_RESPONSES_URL = "https://chatgpt.com/backend-api/codex/responses"
 // The dispatcher must support ChatGPT/Codex OAuth, independently of the image model.
@@ -207,6 +207,13 @@ export const generateWithDispatcher = async (
       const image = await send(auth, build(model), sessionId)
       return { ...image, dispatcherModel: model }
     } catch (error) {
+      if (error instanceof CodexHttpError && isImageToolUnavailableError(error.status, error.body)) {
+        throw new Error(
+          "Image generation is not available to this ChatGPT account through Codex (the image_generation tool was " +
+            "removed from the request). This happens on plans without Codex image generation, such as ChatGPT Free. " +
+            "Upgrade the ChatGPT plan, or use the xAI connector (fallbackConnector: \"xai\").\n" + error.body,
+        )
+      }
       if (!(error instanceof CodexHttpError) || !isModelUnavailableError(error.status, error.body)) throw error
       selector.reject(auth, model)
       refused.push(model)

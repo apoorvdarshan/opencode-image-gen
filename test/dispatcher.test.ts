@@ -90,3 +90,15 @@ test("validates openaiDispatcherModel", () => {
     expect(() => parsePluginConfig({ openaiDispatcherModel: value })).toThrow("openaiDispatcherModel must be")
   }
 })
+
+test("reports plans without Codex image generation instead of trying every model", async () => {
+  const selector = new DispatcherSelector(undefined, catalogFetch({ models: [{ slug: "a" }, { slug: "b" }] }))
+  let calls = 0
+  const send = async () => {
+    calls++
+    throw new CodexHttpError(400, JSON.stringify({ error: { message: "Tool choice 'image_generation' not found in 'tools' parameter.", param: "tool_choice" } }))
+  }
+  await expect(generateWithDispatcher(auth, selector, (m) => buildCodexRequest(options, "generate", [], "s", undefined, m), "s", send as never))
+    .rejects.toThrow("not available to this ChatGPT account")
+  expect(calls).toBe(1)
+})
